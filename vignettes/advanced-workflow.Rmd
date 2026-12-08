@@ -1,0 +1,171 @@
+---
+title: "assaykit: the full API"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{assaykit: the full API}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+This vignette walks through every layer of the package. Chunks that need real
+Bruker data are shown with `eval = FALSE`; the rest runs on small synthetic
+objects.
+
+## Chemistry
+
+```{r}
+library(assaykit)
+
+# composition and masses
+comp <- composition("DAEFRHDSGYEVHHQKLVFFAEDVGSNK")
+comp
+peptide_mz("DAEFRHDSGYEVHHQKLVFFAEDVGSNK", mode = "mono")
+composition_mz(comp, mode = "avg", charge = 2)
+
+# isotope envelope of the composition
+iso <- isotope_distribution(comp, charge = 1, n_isotopes = 6)
+iso[, c("k", "mz_offset", "probability")]
+isotope_spacing()
+```
+
+```{r}
+# modifications are composition deltas, not Dalton offsets
+mods <- modifications()
+mods[, c("modification", "C", "H", "N", "O", "description")]
+```
+
+```{r}
+# fragments and species
+rules <- fragment_rules()
+names(rules)
+st <- species_table(read_substrates(substrate = "C99"))
+nrow(st)
+nrow(species_table(read_substrates(substrate = "C99"), variants = "all"))
+```
+
+```{r}
+# custom substrate and non-substrate standards
+my <- substrate("C99_M35A", "DAEFRHDSGYEVHHQKLVFFAEDVGSNKGAIIGLMVGGVVIA")
+head(species_table(my, variants = "core")$species)
+
+st2 <- add_standard(st, "AngII", "DRVYIHPF")
+st2[st2$substrate == "standard", c("species", "mz_mono", "mz_avg")]
+
+# subset by m/z and family
+species_in_range(st, c(3200, 3400), mode = "avg")[, c("species", "mz_avg")]
+```
+
+## Sample metadata
+
+```{r}
+s <- MALDIquant::createMassSpectrum(seq(1, 200), seq(100, 1000, length.out = 200))
+sp <- new_ms_spectra(
+  list(s1 = s, s2 = s),
+  tibble::tibble(spectrum_id = c("s1", "s2"),
+                 sample_id = c("C99_DMSO_NA_n6_r1", "C99_GSM3_1uM_n1_r1")),
+  mode = "linear")
+
+sp <- add_sample_info(
+  sp,
+  parse = "{substrate}_{condition:[^_]+_[^_]+}_n{experiment}_r{replicate}")
+sp_samples(sp)[, c("sample_id", "substrate", "condition", "experiment", "replicate")]
+```
+
+A sample sheet works the same way with `info =`, a scalar with `add_sample_info(sp, plate = "P1")`.
+
+## Spectra verbs
+
+```{r}
+x <- new_ms_spectra(
+  list(a = MALDIquant::createMassSpectrum(
+    seq(3000, 3400, length.out = 401),
+    100 + 900 * exp(-((seq(3000, 3400, length.out = 401) - 3261.5)^2) / (2 * 2^2)))),
+  tibble::tibble(spectrum_id = "a", sample_id = "a"),
+  mode = "linear")
+
+x <- smooth_spectra(x, method = "MovingAverage", half_window = 5)
+x <- baseline_spectra(x, method = "TopHat")
+x <- normalize_spectra(x, method = "tic")
+x <- rescale_spectra(x, 1000)
+provenance(x)[, c("step", "fun")]
+```
+
+`trim_spectra()`, `subset_spectra()`, `shift_spectra()` and `average_spots()`
+follow the same pattern: `ms_spectra` in, `ms_spectra` out, one provenance row.
+`average_spots()` can normalise by the standard and weight by its S/N first.
+
+## Peaks and envelopes
+
+```{r}
+pk <- new_ms_peaks(tibble::tibble(
+  spectrum_id = "a", sample_id = "a", peak_id = "p1",
+  mz = 3261.5, intensity = 900, snr = 50))
+peak_width(x, pk)[, c("mz", "fwhm_mz", "resolution")]
+
+# detected peaks and envelopes on the synthetic spectrum
+found <- pick_peaks(x, snr = 1, half_window = 3)
+env <- find_envelopes(found)
+nrow(found); nrow(env)
+```
+
+## Annotation and profiling
+
+```{r}
+env2 <- new_ms_envelopes(tibble::tibble(
+  spectrum_id = "s", sample_id = "s", envelope_id = c("e1", "e2"), charge = 1L,
+  mono_mz = c(3261.535, 4328.156), mono_intensity = 500,
+  intensity_sum = c(5000, 2000), max_intensity = 1000,
+  apex_mz = c(3262.5, 4329.2), centroid_mz = c(3262.5, 4329.2),
+  n_isotopes = 5L, span_mz = 4, mono_shift = 0L, iso_score = 1,
+  mz_first = c(3261.535, 4328.156), mz_last = c(3265.5, 4332.2)))
+
+hits <- match_species(env2, st, match_window(ppm = 15, mode = "mono"))
+best <- assign_best(hits, env2)
+profile_species(best, species_families = "Ab", exclude = "Ab1_28",
+                internal_standard = "Ab1_28")[, c("species", "rel_percent")]
+```
+
+`profile_species()` computes relative percentages — never concentrations.
+
+
+## Workflow
+
+```{r workflow, eval = FALSE}
+sp <- read_bruker("path/to/TOF") |>
+  add_sample_info(parse = "{substrate}_{condition:[^_]+_[^_]+}_n{experiment}_r{replicate}") |>
+  process_spectra(st, internal_standard = "Ab1_28", normalize_method = "internal_standard",
+                  average_by = "condition")
+
+res <- analyse_spectra(sp, st,
+  match_window = match_window(da = 2, mode = "avg"),
+  internal_standard = "Ab1_28", exclude = "Ab1_28", min_relative = 0.01)
+```
+
+`analyse_spectra()` requires a `substrate` column, rejects `NA`, and refuses a
+species table that spans several substrates (split the run instead).
+
+## Export and reproducibility
+
+```{r export, eval = FALSE}
+write_assay(res, "out", prefix = "run_")
+read_processing_from_msd("out/run_sample_avg.msd")
+```
+
+`write_assay()` writes MSD plus tables; `read_processing_from_msd()` reads the
+machine-readable config block back into a step table.
+
+## Diagnostics
+
+```{r diagnostics, eval = FALSE}
+qc_summary(sp, target = 3263.465)
+snr_at(sp, 3263.465)
+calibration_report(sp)
+```
+
+`qc_summary()` reports peak/envelope counts, median FWHM and resolution, and the
+internal_standard offset and S/N; `calibration_report()` prints the anchors, the residual
+and the transfer check.

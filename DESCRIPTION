@@ -1,0 +1,35 @@
+Package: assaykit
+Title: Tidy Architecture for MALDI MS Assay Processing
+Version: 0.1.0
+Authors@R:
+    person("Thomas", "Enzlein", email = "t.enzlein@hs-mannheim.de",
+           role = c("aut", "cre"))
+Description: A layered toolkit for processing MALDI mass spectrometry assays in
+    linear and reflector mode. It separates chemistry (deterministic
+    monoisotopic and average masses), input/output, spectral processing, peak
+    and isotope-envelope detection, species assignment, quantification and
+    reporting, and keeps every step of a processing run reproducible through
+    explicit data contracts and provenance. This is a redesign of the
+    'AssaySupport' package.
+License: GPL (>= 3)
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports:
+    MALDIquant,
+    MALDIquantForeign,
+    dplyr,
+    ggplot2,
+    rlang,
+    tibble,
+    tidyr,
+    xml2
+Suggests:
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
+URL: https://github.com/thomas-enzlein/assaykit
+BugReports: https://github.com/thomas-enzlein/assaykit/issues
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.0.0

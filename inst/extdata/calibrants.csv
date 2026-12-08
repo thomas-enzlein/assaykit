@@ -1,0 +1,9 @@
+name,mono,avg,note
+ACTH_1_17,2093.0862,2094.4206,ACTH fragment 1-17 (SYSMEHFRWGKPVGKKR)
+ACTH_18_39,2465.1983,2466.6751,ACTH fragment 18-39 (RPVKVYPNGAEDESAEAFPLEF)
+SST_28,3147.4710,3149.5631,somatostatin-28 (one disulfide)
+Ab1_28,3261.5348,3263.4653,Abeta 1-28 (also the internal standard)
+Ab1_38,4130.0189,4132.5486,Abeta 1-38
+Ab1_40,4328.1557,4330.8107,Abeta 1-40
+Ab1_42,4512.2769,4515.0462,Abeta 1-42
+Insulin_bovine,5730.6081,5734.4990,bovine insulin (three disulfides)

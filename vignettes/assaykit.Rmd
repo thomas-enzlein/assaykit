@@ -1,0 +1,116 @@
+---
+title: "assaykit: processing MALDI MS assays"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{assaykit: processing MALDI MS assays}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+## Overview
+
+`assaykit` processes MALDI MS assays in two modes:
+
+* **linear** — average masses, unresolved isotope envelopes (2 Da tolerance);
+* **reflector** — monoisotopic masses, resolved isotope ladders (ppm tolerance).
+
+The pipeline is: chemistry -> read -> preprocess -> analyse -> write. Every
+spectrum-processing verb appends a provenance record; the MSD notes are built
+from what actually ran.
+
+## Chemistry
+
+Substrates are read from a file, not hard-coded:
+
+```{r}
+library(assaykit)
+subs <- read_substrates(substrate = "C99")
+subs[, c("substrate", "name")]
+```
+
+Expected ions are computed from the sequence:
+
+```{r}
+st <- species_table(subs)
+st[st$species %in% c("Ab1_38", "Ab1_40", "Ab1_42"),
+   c("species", "mz_mono", "mz_avg")]
+```
+
+`variants = "core"` (default) gives 33 unmodified fragments; `"all"` gives the
+combinatorial set for discovery:
+
+```{r}
+nrow(st)
+nrow(species_table(subs, variants = "all"))
+```
+
+## Mass conventions
+
+Both conventions come from the same composition, so they cannot drift apart:
+
+```{r}
+comp <- composition("DAEFRHDSGYEVHHQKLVFFAEDVGSNK")
+composition_mz(comp, mode = "mono")
+composition_mz(comp, mode = "avg")
+```
+
+## Matching tolerance
+
+The tolerance also selects the mass convention:
+
+```{r}
+match_window(da = 2, mode = "avg")
+```
+
+## Read and preprocess
+
+```{r preprocess, eval = FALSE}
+sp <- read_bruker("path/to/TOF") |>
+  add_sample_info(parse = "{substrate}_{condition:[^_]+_[^_]+}_n{experiment}_r{replicate}") |>
+  process_spectra(st,
+    smooth_method = "SavitzkyGolay", smooth_half_window = 5,
+    baseline_method = "TopHat",
+    internal_standard = "Ab1_28",
+    normalize_method = "internal_standard", normalize_tolerance = 2,
+    average_by = "condition")
+```
+
+`process_spectra()` does smooth -> baseline -> internal_standard calibration -> normalise ->
+average/pool. Any step can be skipped with `NULL` or `"none"`.
+
+## Analyse
+
+```{r analyse, eval = FALSE}
+res <- analyse_spectra(sp, st,
+  snr = 3, half_window = 5, max_charge = 2L,
+  match_window = match_window(da = 2, mode = "avg"),
+  internal_standard = "Ab1_28", exclude = "Ab1_28", min_relative = 0.01)
+```
+
+`analyse_spectra()` requires a `substrate` column and a single-substrate run.
+It returns peaks, envelopes, candidates, assignments, the relative profile and
+QC.
+
+## Write and plot
+
+```{r write, eval = FALSE}
+write_assay(res, "out", prefix = "run_")
+plot_profile(res$profile)
+```
+
+`write_assay()` writes one MSD per spectrum plus assignment, candidate, profile
+and QC tables. The MSD carries the species sequences, matches, formulas, FWHM
+and the processing provenance.
+
+## Recover the workflow from an MSD
+
+```{r extract, eval = FALSE}
+read_processing_from_msd("out/run_sample_avg.msd")
+```
+
+returns one row per processing step with its parameters, including the analysis
+settings. The record is what ran, not what was intended.

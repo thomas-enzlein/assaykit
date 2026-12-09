@@ -22,7 +22,7 @@ library(assaykit)
 # chemistry: 33 core ions of C99
 st <- read_substrates(substrate = "C99") |> species_table()
 
-sp <- read_bruker("20261020_Adam_IPs/TOF", samples = "C99_DMSO_NA_n6_r1") |>
+sp <- read_bruker("path/to/TOF", samples = "sample_1") |>
   add_sample_info(parse = "{substrate}_{condition:[^_]+_[^_]+}_n{experiment}_r{replicate}") |>
   process_spectra(st,
     smooth_method = "SavitzkyGolay", smooth_half_window = 5,
@@ -42,8 +42,9 @@ plot_profile(res$profile)
 ```
 
 For reflector data use `match_window(ppm = 15, mode = "mono")` and the
-monoisotopic target of the same internal_standard (3261.535). For a whole folder, pool
-replicates with `average_by = "condition"`; see `adam_lp_workflow.R`.
+monoisotopic target of the same internal standard (3261.535). For a whole
+folder, pool replicates with `average_by = "condition"`; the vignettes show the
+full pipeline.
 
 ## Layers
 

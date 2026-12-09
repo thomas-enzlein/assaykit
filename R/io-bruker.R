@@ -23,7 +23,7 @@
 #'
 #' @examples
 #' \dontrun{
-#' sp <- read_bruker("20261020_Adam_IPs_RP")
+#' sp <- read_bruker("path/to/RP")
 #' sp
 #' }
 read_bruker <- function(dir,

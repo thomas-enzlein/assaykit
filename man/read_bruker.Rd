@@ -34,7 +34,7 @@ records sample, spot, acquisition mode and the calibration coefficients from
 }
 \examples{
 \dontrun{
-sp <- read_bruker("20261020_Adam_IPs_RP")
+sp <- read_bruker("path/to/RP")
 sp
 }
 }

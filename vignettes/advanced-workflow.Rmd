@@ -66,7 +66,7 @@ s <- MALDIquant::createMassSpectrum(seq(1, 200), seq(100, 1000, length.out = 200
 sp <- new_ms_spectra(
   list(s1 = s, s2 = s),
   tibble::tibble(spectrum_id = c("s1", "s2"),
-                 sample_id = c("C99_DMSO_NA_n6_r1", "C99_GSM3_1uM_n1_r1")),
+                 sample_id = c("SUB_ctrl_NA_n1_r1", "SUB_treat_1uM_n1_r1")),
   mode = "linear")
 
 sp <- add_sample_info(

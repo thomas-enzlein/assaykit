@@ -6,7 +6,7 @@ spectral preprocessing, peak and isotope-envelope detection, species assignment,
 relative profiling, export (Bruker MSD, TSV) and plotting, with explicit data
 contracts and a provenance record for every processing step.
 
-It is a re-design of the ideas in `AssaySupport`, not a wrapper around it.
+It is a re-design of the ideas in `AssaySupport`.
 
 ## Install
 
